@@ -378,18 +378,43 @@ class FactQuery:
         self._latest_filed_per_period = True
         return self
 
-    def as_of(self, as_of_date: date) -> 'FactQuery':
+    def as_of(self, as_of_date: Union[date, datetime, str]) -> 'FactQuery':
         """
         Get facts as of a specific date (point-in-time).
 
         Args:
-            as_of_date: Date to get facts as of
+            as_of_date: Cutoff filing date as a ``date``, ``datetime``, or ISO
+                ``'YYYY-MM-DD'`` string.
 
         Returns:
             Self for method chaining
+
+        Raises:
+            InvalidDateError: If a string cannot be parsed as an ISO date.
+            TypeError: If ``as_of_date`` is not a ``date``, ``datetime``, or ``str``.
         """
+        if isinstance(as_of_date, datetime):
+            cutoff = as_of_date.date()
+        elif isinstance(as_of_date, date):
+            cutoff = as_of_date
+        elif isinstance(as_of_date, str):
+            try:
+                cutoff = date.fromisoformat(as_of_date.strip())
+            except ValueError:
+                from edgar.exceptions import InvalidDateError
+                raise InvalidDateError(
+                    f"Invalid as_of_date '{as_of_date}': expected an ISO date YYYY-MM-DD.",
+                    parameter="as_of_date",
+                    invalid_value=as_of_date,
+                    suggestions=["as_of('2024-08-02')"],
+                ) from None
+        else:
+            raise TypeError(
+                f"as_of_date must be a date, datetime, or ISO 'YYYY-MM-DD' string, got {type(as_of_date).__name__}"
+            )
+
         self._filters.append(
-            lambda f: f.filing_date and f.filing_date <= as_of_date
+            lambda f: f.filing_date and f.filing_date <= cutoff
         )
         return self
 
